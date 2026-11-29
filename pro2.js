@@ -22,7 +22,7 @@ function stageBar() {
 }
 A.stage = a => { STAGE = a.id || ''; try { sessionStorage.setItem('stage', STAGE); } catch (e) { } ui.render(); };
 ui.render = (o => function () {
-  stageBar(); const r = o.apply(this, arguments);
+  applyHide(); stageBar(); const r = o.apply(this, arguments);
   if (STAGE) $('#top h1')?.insertAdjacentHTML('beforeend', ` <span class="pill">${esc(stageName(STAGE))}</span>`);
   return r;
 })(ui.render);
@@ -35,15 +35,15 @@ const itemsFor = y => [...((S().yearCfg || {})[y]?.items || []), ...globalItems(
 const itemRow = i => `<div class="row it-row"><input class="it-n" value="${esc(i.name || '')}" placeholder="اسم الصنف"><input class="it-p" type="number" inputmode="decimal" value="${i.price || ''}" placeholder="السعر" style="max-width:110px"><button class="ib" data-act="itDel" title="شيل من القايمة">✕</button></div>`;
 const feeCards = () => {
   const yc = S().yearCfg || {}, ys = all('years').sort(ordY);
-  return `<div class="card" data-tab="fees"><h3>💰 اشتراكات المراحل والأصناف</h3><p style="color:var(--mu);font-size:13px">اكتب اشتراك كل مرحلة ونسبة الخصم الخاصة بيها. سعر المجموعة (لو متحدد) بيتقدّم على سعر المرحلة، ونسبة خصم المرحلة بتتطبق على الاتنين. وكل مرحلة ليها أصنافها (كتب، مذكرات، كروت متابعة...) بالإضافة للأصناف العامة اللي تحت.</p><button class="btn" data-act="saveFees">حفظ الاشتراكات والأصناف</button></div>`
-    + (ys.map(y => { const c = yc[y.id] || {}; return `<div class="card fee-card" data-tab="fees" data-y="${y.id}"><h3>🎓 ${esc(y.name)}</h3><div class="grid2">${fld('الاشتراك الشهري (ج.م)', 'yf_' + y.id, c.fee || '', 'number', 'inputmode="decimal"')}${fld('نسبة الخصم %', 'yd_' + y.id, c.disc || '', 'number', 'min="0" max="100"')}</div><b style="font-size:13px">أصناف خاصة بالمرحلة</b><div class="it-list" data-y="${y.id}">${(c.items || []).map(itemRow).join('')}</div><button class="btn sm ghost" data-act="itAdd" data-y="${y.id}">+ صنف</button></div>`; }).join('') || '<div class="card" data-tab="fees"><div class="empty">أضف الصفوف الدراسية الأول من تبويب «السنتر والمراحل».</div></div>')
+  return `<div class="card" data-tab="fees"><h3>💰 اشتراكات المراحل والأصناف</h3><p style="color:var(--mu);font-size:13px">اكتب اشتراك كل مرحلة ونسبة الخصم الخاصة بيها. سعر المجموعة (لو متحدد) بيتقدّم على سعر المرحلة، ونسبة خصم المرحلة بتتطبق على الاتنين. «سعر الحصة» بيظهر جاهز لما تدفع بالحصة لطالب في المرحلة. وكل مرحلة ليها أصنافها (كتب، مذكرات، كروت متابعة...) بالإضافة للأصناف العامة اللي تحت.</p><button class="btn" data-act="saveFees">حفظ الاشتراكات والأصناف</button></div>`
+    + (ys.map(y => { const c = yc[y.id] || {}; return `<div class="card fee-card" data-tab="fees" data-y="${y.id}"><h3>🎓 ${esc(y.name)}</h3><div class="grid2">${fld('الاشتراك الشهري (ج.م)', 'yf_' + y.id, c.fee || '', 'number', 'inputmode="decimal"')}${fld('نسبة الخصم %', 'yd_' + y.id, c.disc || '', 'number', 'min="0" max="100"')}</div><div class="grid2">${fld('سعر الحصة (ج.م) — للدفع بالحصة', 'ys_' + y.id, c.sessionPrice || '', 'number', 'inputmode="decimal"')}<div class="f"><label>طرق الدفع المتاحة</label><div>${chkb('ym_' + y.id, c.modeMonth !== false, 'اشتراك شهري (مرة واحدة في الشهر)')}${chkb('yz_' + y.id, c.modeSession !== false, 'بالحصة')}</div></div></div>${fld('سعر الحصة (للدفع بالحصة)', 'ys_' + y.id, c.sessionFee || '', 'number', 'inputmode="decimal"')}<b style="font-size:13px">أصناف خاصة بالمرحلة</b><div class="it-list" data-y="${y.id}">${(c.items || []).map(itemRow).join('')}</div><button class="btn sm ghost" data-act="itAdd" data-y="${y.id}">+ صنف</button></div>`; }).join('') || '<div class="card" data-tab="fees"><div class="empty">أضف الصفوف الدراسية الأول من تبويب «السنتر والمراحل».</div></div>')
     + `<div class="card" data-tab="fees"><h3>📚 أصناف عامة (لكل المراحل)</h3><div class="it-list" data-y="*">${globalItems().map(itemRow).join('')}</div><button class="btn sm ghost" data-act="itAdd" data-y="*">+ صنف</button></div>`;
 };
 A.itAdd = a => { const l = document.querySelector(`.it-list[data-y="${a.y}"]`); if (l) { l.insertAdjacentHTML('beforeend', itemRow({})); l.lastElementChild.querySelector('input').focus(); } };
 A.itDel = (a, e) => e.target.closest('.it-row').remove();
 const readItems = box => [...box.querySelectorAll('.it-row')].map(r => ({ name: r.querySelector('.it-n').value.trim(), price: num(r.querySelector('.it-p').value) })).filter(i => i.name);
 A.saveFees = () => {
-  const yearCfg = {}; all('years').forEach(y => { yearCfg[y.id] = { fee: num($('#yf_' + y.id).value), disc: Math.max(0, Math.min(100, num($('#yd_' + y.id).value))), items: readItems(document.querySelector(`.it-list[data-y="${y.id}"]`)) }; });
+  const yearCfg = {}; all('years').forEach(y => { yearCfg[y.id] = { fee: num($('#yf_' + y.id).value), sessionPrice: num($('#ys_' + y.id).value), modeMonth: $('#ym_' + y.id).checked, modeSession: $('#yz_' + y.id).checked, disc: Math.max(0, Math.min(100, num($('#yd_' + y.id).value))), sessionFee: num($('#ys_' + y.id).value), items: readItems(document.querySelector(`.it-list[data-y="${y.id}"]`)) }; });
   setS({ yearCfg, items: readItems(document.querySelector('.it-list[data-y="*"]')) }); toast('تم الحفظ ✅'); ui.render();
 };
 
@@ -130,7 +130,7 @@ const detail = x => `${esc(groupName(x.s.groupId))} · حضور ${pct(x.cur.rate
 function aiPanel() {
   const { all: r, top, low } = aiRank(); if (!r.some(x => x.level !== 'new')) return '';
   const star = weekRank(today())[0];
-  return `<div class="card"><div class="bar" style="justify-content:space-between"><h3 style="margin:0">🧠 تحليلات AI — الأداء</h3>${aiToggle()}</div>
+  return `<div data-w="ai" class="card"><div class="bar" style="justify-content:space-between"><h3 style="margin:0">🧠 تحليلات AI — الأداء</h3>${aiToggle()}</div>
   <div class="stats" style="grid-template-columns:repeat(3,1fr);margin:10px 0"><div class="stat"><small>متفوقون</small><b style="color:var(--ok)">${top.length}</b></div><div class="stat"><small>مقصّرون</small><b style="color:var(--er)">${low.filter(x => x.level === 'risk').length}</b></div><div class="stat"><small>تحت المتابعة</small><b style="color:var(--wa)">${low.filter(x => x.level === 'watch').length}</b></div></div>
   <div class="grid2"><div><b>🏅 أهم المتفوقين</b>${top.slice(0, 5).map((x, i) => `<div class="row"><div class="g"><b>${i + 1}. ${esc(x.s.name)}</b><small>${detail(x)}</small></div><span class="pill ok">${Math.round(x.score)}</span></div>`).join('') || '<div class="empty">لا يوجد بعد</div>'}</div>
   <div><b>⚠️ أهم المقصّرين</b>${low.slice(0, 5).map(x => `<div class="row"><div class="g"><b>${esc(x.s.name)}</b><small>${esc(x.flags.filter(f => f.lv !== 'lo').map(f => f.txt).join(' · '))}</small><small style="color:var(--pr)">💡 ${esc(x.tips[0] || '')}</small></div></div>`).join('') || '<div class="empty">مفيش مقصّرين 👏</div>'}</div></div>
@@ -172,8 +172,32 @@ const extraCards = () => {
     ${sel('حجم الواجهة', 'ui_zoom', [['0.9', '90%'], ['1', '100%'], ['1.1', '110%'], ['1.2', '120%']].map(([v, t]) => `<option value="${v}"${z === v ? ' selected' : ''}>${t}</option>`).join(''))}
     <div class="f"><label>اللون الأساسي</label><div class="swatches">${[['', '#4f46e5'], ['teal', '#0d9488'], ['rose', '#e11d48'], ['amber', '#d97706'], ['sky', '#0284c7'], ['green', '#16a34a']].map(([k, c]) => `<button class="sw${ac === k ? ' on' : ''}" data-act="accent" data-k="${k}" style="background:${c}" title="${k || 'افتراضي'}"></button>`).join('')}</div></div></div>`;
 };
+const DASH_W = [['rev', 'إيراد الشهر'], ['exp', 'مصروفات الشهر'], ['unpaid', 'عدد غير المسددين'], ['stageRev', 'إيرادات ومصروفات كل مرحلة'], ['ai', 'تحليلات AI (متفوقين / مقصّرين)'], ['att', 'الحضور آخر 7 أيام وآخر الحضور']];
+const HIDE_R = [['payments', 'المدفوعات'], ['treasury', 'الخزنة اليومية'], ['expenses', 'المصروفات'], ['reports', 'التقارير'], ['exams', 'الامتحانات'], ['insights', 'تحليلات AI'], ['cards', 'طباعة الكروت'], ['codes', 'أكواد الطلاب']];
+const dashHidden = () => isTeacher() ? [] : Array.isArray(S().dashHide) ? S().dashHide : ['rev', 'exp', 'stageRev'];
+const BASE_T = Object.fromEntries(Object.entries(routes).map(([k, r]) => [k, !!r.teacherOnly]));
+const applyHide = () => { const h = Array.isArray(S().asstHideRoutes) ? S().asstHideRoutes : []; HIDE_R.forEach(([k]) => { if (routes[k]) routes[k].teacherOnly = BASE_T[k] || h.includes(k); }); };
+const visCard = () => { const dh = Array.isArray(S().dashHide) ? S().dashHide : ['rev', 'exp', 'stageRev'], hr = Array.isArray(S().asstHideRoutes) ? S().asstHideRoutes : [];
+  return `<div class="card" data-tab="security"><h3>👁 ما يظهر للمساعدين</h3><p style="color:var(--mu);font-size:13px;margin-bottom:8px">علّم على اللي <b>يظهر</b> للمساعد. المدرس بيشوف كل حاجة دايمًا.</p>
+  <b style="font-size:13px">الشاشة الرئيسية:</b><div>${DASH_W.map(([k, t]) => chkb('dw_' + k, !dh.includes(k), t)).join('')}</div>
+  <b style="font-size:13px;display:block;margin-top:6px">الصفحات:</b><div>${HIDE_R.map(([k, t]) => chkb('hr_' + k, !hr.includes(k), t)).join('')}</div>
+  <div class="bar"><button class="btn" data-act="saveVis">حفظ</button></div></div>`; };
+A.saveVis = () => { setS({ dashHide: DASH_W.filter(([k]) => !$('#dw_' + k).checked).map(([k]) => k), asstHideRoutes: HIDE_R.filter(([k]) => !$('#hr_' + k).checked).map(([k]) => k) }); applyHide(); toast('تم الحفظ ✅'); };
+const stageRevCard = () => { const mo = curMonth(), ys = [...allRaw('years').sort(ordY), { id: '', name: 'بدون مرحلة' }];
+  const rows = ys.map(y => { const rev = sumN(allRaw('payments').filter(p => p.date?.slice(0, 7) === mo && (stOf(p.studentId) || '') === y.id), p => p.amount), ex = sumN(allRaw('expenses').filter(e => e.date?.slice(0, 7) === mo && (e.yearId || '') === y.id), e => e.amount), un = noStage(() => activeStudents().filter(s => (s.yearId || '') === y.id && ['er', 'wa'].includes(payState(s, mo).k)).length); return { y, rev, ex, un }; }).filter(r => r.rev || r.ex || r.un || r.y.id);
+  return `<div data-w="stageRev" class="card"><h3>💰 إيرادات ومصروفات المراحل — ${esc(monthName(mo))}</h3>${rows.map(r => `<div class="row"><div class="g"><b>${esc(r.y.name)}</b><small>غير مسددين: ${r.un}</small></div><div style="text-align:left"><b style="color:var(--ok)">${money(r.rev)}</b><small style="display:block;color:var(--er)">مصروفات ${money(r.ex)}</small><small style="display:block">صافي ${money(r.rev - r.ex)}</small></div></div>`).join('') || '<div class="empty">لا توجد بيانات</div>'}</div>`; };
+const _vDash3 = V.dashboard;
+V.dashboard = () => {
+  const html = _vDash3(), hid = dashHidden(), tpl = document.createElement('template'); tpl.innerHTML = html;
+  const LBL = { rev: 'إيراد الشهر', exp: 'مصروفات الشهر', unpaid: 'لم يسدد هذا الشهر' };
+  tpl.content.querySelectorAll('.stat').forEach(st => { const t = st.querySelector('small')?.textContent.trim(); const k = Object.keys(LBL).find(k => LBL[k] === t); if (k && hid.includes(k)) st.remove(); });
+  if (hid.includes('ai')) tpl.content.querySelector('[data-w=ai]')?.remove();
+  if (hid.includes('att')) [...tpl.content.children].forEach(c => { if (c.classList.contains('grid2') && c.textContent.includes('الحضور آخر 7 أيام')) c.remove(); });
+  if (!hid.includes('stageRev') && all('years').length) { const hero = tpl.content.querySelector('.stats'); const d = document.createElement('div'); d.innerHTML = stageRevCard(); hero ? hero.after(d.firstElementChild) : tpl.content.append(d.firstElementChild); }
+  return tpl.innerHTML;
+};
 const _vSet4 = V.settings;
-V.settings = () => `<div id="stabs"></div>` + extraCards() + _vSet4();
+V.settings = () => `<div id="stabs"></div>` + extraCards() + visCard() + _vSet4();
 const applyTab = () => { const t = V._stab || 'center'; $$('#view > .card').forEach(c => { c.hidden = c.dataset.tab !== t; }); $$('#stabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t)); };
 const _mSet = M.settings;
 M.settings = function () {
@@ -190,3 +214,58 @@ A.accent = a => { localStorage.setItem('accent', a.k || ''); applyLook(); $$('.s
 document.addEventListener('change', e => { if (e.target.id === 'ui_zoom') { localStorage.setItem('zoom', e.target.value); applyLook(); } });
 applyLook();
 if (idb) try { ui.render(); } catch (e) { }
+
+/* ---------- الدفع: شهري لمرة واحدة فقط في الشهر / أو بالحصة (حسب إعدادات المرحلة) ---------- */
+const feePays = (s, m) => allRaw('payments').filter(p => p.studentId === s.id && p.month === m && p.type !== 'other').sort((a, b) => ((b.date || '') + (b.time || '')).localeCompare((a.date || '') + (a.time || '')));
+A.payFor = a => {
+  const s = get('students', a.id); if (!s) return;
+  const g = get('groups', s.groupId), yc = (S().yearCfg || {})[s.yearId || g?.yearId] || {}, st = payState(s, PY.m), rest = Math.max(0, st.fee - st.paid), lst = feePays(s, PY.m);
+  if (st.k === 'ok') {
+    const p = lst[0];
+    return modal('تم الدفع ✅', `<div class="big ok">تم دفع اشتراك شهر ${esc(monthName(PY.m))} للطالب <b>${esc(s.name)}</b><br><b>بتاريخ ${esc(p?.date || '—')}</b>${p?.time ? ' الساعة ' + esc(p.time) : ''}${p?.receiptNo ? ' — وصل رقم ' + esc(p.receiptNo) : ''}</div><p style="margin-top:8px">لا يمكن تسجيل دفع تاني في نفس الشهر.</p>`, [{ t: 'عرض الوصل', cls: 'ghost', fn: () => { if (p) showReceipt(p); } }, { t: 'إغلاق', fn: closeModal }]);
+  }
+  const monthOn = yc.modeMonth !== false, sessOn = yc.modeSession !== false;
+  if (!monthOn && !sessOn) return toast('الدفع غير مفعّل لهذه المرحلة (الإعدادات ← الاشتراكات والأصناف)', true);
+  const price0 = num(g?.sessionFee) || num(yc.sessionPrice) || num(S().sessionFee) || '';
+  const opts = (monthOn ? '<option value="month">اشتراك شهري (مرة واحدة في الشهر)</option>' : '') + (sessOn ? '<option value="session">بالحصة</option>' : '');
+  modal('دفع — ' + esc(s.name), `<p>${esc(monthName(PY.m))} · المطلوب ${money(st.fee)} · المدفوع ${money(st.paid)}${rest ? ' · المتبقي ' + money(rest) : ''}${lst[0] ? `<br><small>آخر دفعة: ${esc(lst[0].date)}</small>` : ''}</p>
+    ${sel('طريقة الدفع', 'mode', opts)}
+    <div id="pm_month">${fld('المبلغ', 'amount', rest || st.fee || '', 'number', 'inputmode="decimal"')}</div>
+    <div id="pm_sess" hidden><div class="grid2">${fld('عدد الحصص', 'sessions', 1, 'number', 'min="1" inputmode="numeric"')}${fld('سعر الحصة', 'price', price0, 'number', 'inputmode="decimal"')}</div><p>الإجمالي: <b id="pm_tot">—</b></p></div>
+    ${fld('خصم خاص للطالب %', 'sdisc', s.disc || 0, 'number', 'min="0" max="100"')}${fld('ملاحظة', 'note', '')}`,
+    [{ t: 'تسجيل + وصل', fn: d => {
+      const ses = d.mode === 'session', n = Math.max(1, Math.round(num(d.sessions))), price = num(d.price), amt = ses ? n * price : num(d.amount);
+      if (amt <= 0) return toast(ses ? 'اكتب عدد الحصص وسعر الحصة' : 'اكتب المبلغ', true);
+      const cur = payState(s, PY.m); if (cur.k === 'ok') return toast('تم دفع اشتراك الشهر بالفعل', true);
+      if (!ses && cur.fee > 0 && amt > Math.max(0, cur.fee - cur.paid)) return toast('المتبقي من اشتراك الشهر ' + money(cur.fee - cur.paid) + ' فقط', true);
+      if (num(d.sdisc) !== num(s.disc)) save('students', { ...s, disc: Math.max(0, Math.min(100, num(d.sdisc))) });
+      const rec = { id: uid(), studentId: s.id, month: PY.m, amount: amt, date: today(), time: nowTime(), receiptNo: nextReceipt(), type: 'fee', note: d.note };
+      if (ses) { rec.mode = 'session'; rec.sessions = n; rec.price = price; if (g && price && !yc.sessionPrice && num(g.sessionFee) !== price) save('groups', { ...g, sessionFee: price }); } else rec.mode = amt >= rest && rest > 0 ? 'month' : 'partial';
+      const p = save('payments', rec); toast('تم تسجيل الدفع ✅');
+      qWA('pay', s, [s.name, ses ? n + ' حصة — ' + monthName(PY.m) : monthName(PY.m), money(amt)], 'pay_' + p.id); drawPay(); showReceipt(p);
+    } }]);
+  const m = $('#modal'), M1 = m.querySelector('[name=mode]'), upd = () => { const ses = M1.value === 'session'; $('#pm_month').hidden = ses; $('#pm_sess').hidden = !ses; $('#pm_tot').textContent = money(num(m.querySelector('[name=sessions]').value) * num(m.querySelector('[name=price]').value)); };
+  m.querySelectorAll('[name=mode],[name=sessions],[name=price]').forEach(e => { e.onchange = e.oninput = upd; }); upd();
+};
+
+/* ---------- بطاقة الطالب عند تسجيل الحضور (بالكود أو يدوي): المستوى + الاشتراكات + آخر حضور ---------- */
+function stuInfoHtml(s, rec) {
+  return noStage(() => {
+    const date = rec.date, mo = date.slice(0, 7), a = analyze(s), st = payState(s, mo);
+    const prev = allRaw('attendance').filter(x => x.studentId === s.id && x.status === 'p' && x.date < date).sort((x, y) => y.date.localeCompare(x.date))[0];
+    const arrears = []; let m = mo;
+    for (let i = 0; i < 3; i++) { m = prevMonth(m); if (!allRaw('attendance').some(x => x.studentId === s.id && x.status === 'p' && x.date.slice(0, 7) === m)) continue; const p = payState(s, m); if (p.k === 'er' || p.k === 'wa') arrears.push({ m, rest: p.fee - p.paid }); }
+    const days = prev ? Math.round((new Date(date + 'T12:00:00') - new Date(prev.date + 'T12:00:00')) / 864e5) : null;
+    const wd = d => new Date(d + 'T12:00:00').toLocaleDateString('ar-EG', { weekday: 'long' });
+    const lastPay = feePays(s, mo)[0];
+    return `<div class="card sinfo"><div class="bar" style="justify-content:space-between"><h3 style="margin:0">${esc(s.name)} <small style="color:var(--mu);font-weight:400">${esc(s.code)}</small></h3><span class="pill">${esc(stageName(s.yearId))}${s.groupId ? ' · ' + esc(groupName(s.groupId)) : ''}</span></div>
+    <div class="grid2" style="margin-top:8px">
+    <div><b>📈 المستوى</b><div><span class="pill ${LV[a.level][0]}">${LV[a.level][1]}</span> <small>حضور ${pct(a.cur.rate)} · امتحانات ${pct(a.cur.exam)}</small></div>${a.flags[0] ? `<small style="display:block;color:var(--wa)">• ${esc(a.flags[0].txt)}</small>` : ''}${a.good[0] ? `<small style="display:block;color:var(--ok)">✔ ${esc(a.good[0])}</small>` : ''}</div>
+    <div><b>💳 الاشتراكات</b><div><span class="pill ${st.k}">${esc(monthName(mo))}: ${st.t}</span>${st.fee ? ` <small>المطلوب ${money(st.fee)} · مدفوع ${money(st.paid)}${st.fee > st.paid ? ' · <b style="color:var(--er)">متبقي ' + money(st.fee - st.paid) + '</b>' : ''}</small>` : ''}</div>${lastPay ? `<small style="display:block">آخر دفعة: ${esc(lastPay.date)}</small>` : ''}${arrears.map(r => `<small style="display:block;color:var(--er)">⚠️ متأخرات ${esc(monthName(r.m))}: ${money(r.rest)}</small>`).join('')}</div></div>
+    <div style="margin-top:6px"><b>🕘 آخر حضور:</b> ${prev ? esc(wd(prev.date)) + ' ' + esc(prev.date) + (days > 0 ? ' <small>(من ' + days + ' يوم)</small>' : '') : 'أول حضور مسجّل'}</div></div>`;
+  });
+}
+notifyPresent = (o => function (s, rec) { const r = o.apply(this, arguments); try { if (s && rec?.status === 'p') { let e = $('#sinfo'); if (!e && $('#sb')) { $('#sb').insertAdjacentHTML('afterend', '<div id="sinfo"></div>'); e = $('#sinfo'); } if (e) e.innerHTML = stuInfoHtml(s, rec); } } catch (x) { console.error(x); } return r; })(notifyPresent);
+handleScan = (o => function (c) { const e = $('#sinfo'); if (e) e.innerHTML = ''; return o.apply(this, arguments); })(handleScan);
+
+{ const _q = qkList; qkList = () => _q().filter(x => !x.c.go || isTeacher() || !routes[x.c.go]?.teacherOnly); }

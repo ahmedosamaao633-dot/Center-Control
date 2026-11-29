@@ -317,7 +317,7 @@ A.genRules = () => {
 
 /* ---------- الدفع: شهر كامل أو بالحصة ---------- */
 A.payFor = a => {
-  const s = get('students', a.id), g = get('groups', s.groupId), st = payState(s, PY.m), rest = Math.max(0, st.fee - st.paid), price0 = num(g?.sessionFee) || num(S().sessionFee) || '';
+  const s = get('students', a.id), g = get('groups', s.groupId), st = payState(s, PY.m), rest = Math.max(0, st.fee - st.paid), price0 = num(g?.sessionFee) || num((S().yearCfg || {})[s.yearId || g?.yearId]?.sessionFee) || num(S().sessionFee) || '';
   modal('دفع — ' + esc(s.name), `<p>${esc(monthName(PY.m))} · المطلوب ${money(st.fee)} · المدفوع ${money(st.paid)}</p>
     ${sel('طريقة الدفع', 'mode', '<option value="month">شهر كامل / المتبقي</option><option value="session">بالحصة</option>')}
     <div id="pm_month">${fld('المبلغ', 'amount', rest || st.fee || '', 'number', 'inputmode="decimal"')}</div>
@@ -367,7 +367,7 @@ const QK_CAT = [
   { id: 'messages', t: 'رسائل الأهالي', i: '📨', go: 'messages', teacher: 1 }, { id: 'settings', t: 'الإعدادات', i: '⚙️', go: 'settings', teacher: 1 }
 ];
 const QK_DEF = [{ id: 'attendance', key: 'A' }, { id: 'payments', key: 'P' }, { id: 'addStudent', key: 'N' }, { id: 'addExp', key: 'E' }, { id: 'insights', key: 'I' }];
-const qkList = () => { const q = S().quick; return (Array.isArray(q) ? q : QK_DEF).map(x => ({ ...x, c: QK_CAT.find(c => c.id === x.id) })).filter(x => x.c && (isTeacher() || !x.c.teacher)); };
+let qkList = () => { const q = S().quick; return (Array.isArray(q) ? q : QK_DEF).map(x => ({ ...x, c: QK_CAT.find(c => c.id === x.id) })).filter(x => x.c && (isTeacher() || !x.c.teacher)); };
 function qkRun(c) { if (c.go) location.hash = '#/' + c.go; else if (A[c.act]) A[c.act]({}, null); }
 A.qk = a => { const c = QK_CAT.find(x => x.id === a.id); if (c) qkRun(c); };
 document.addEventListener('keydown', e => {
