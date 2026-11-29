@@ -43,9 +43,9 @@ function loadAll() {
 /* ---- المراحل: فلتر شامل (لكل تبويب متصفح مرحلته) ---- */
 let STAGE = ''; try { const u = new URLSearchParams(location.search).get('stage'); if (u !== null) sessionStorage.setItem('stage', u); STAGE = sessionStorage.getItem('stage') || ''; } catch (e) { }
 const allRaw = t => [...mem[t].values()].filter(r => !r.deleted);
-const stOf = id => mem.students.get(id)?.yearId;
+const stOf = id => { const st = mem.students.get(id); return st && (st.yearId || mem.groups.get(st.groupId)?.yearId); };
 const STAGE_F = {
-  students: r => r.yearId === STAGE, groups: r => r.yearId === STAGE, expenses: r => r.yearId === STAGE, courses: r => r.yearId === STAGE,
+  students: r => (r.yearId || mem.groups.get(r.groupId)?.yearId) === STAGE, groups: r => r.yearId === STAGE, expenses: r => r.yearId === STAGE, courses: r => r.yearId === STAGE,
   exams: r => r.yearId ? r.yearId === STAGE : (r.groupId ? mem.groups.get(r.groupId)?.yearId === STAGE : false),
   attendance: r => stOf(r.studentId) === STAGE, payments: r => stOf(r.studentId) === STAGE, scores: r => stOf(r.studentId) === STAGE,
   enrolls: r => mem.courses.get(r.courseId)?.yearId === STAGE || stOf(r.studentId) === STAGE, closings: r => !r.yearId || r.yearId === STAGE
@@ -576,7 +576,7 @@ function lockScreen() {
   return new Promise(res => {
     const el = $('#lock'); el.hidden = false; el.innerHTML = `<div class="card"><div style="font-size:40px">🔒</div><h3>${esc(S().center)}</h3><input id="lp" type="password" placeholder="الرقم السري" inputmode="numeric" style="text-align:center;margin:10px 0"><button class="btn" id="lb" style="width:100%">دخول</button></div>`;
     const go = () => { const h = hashPin($('#lp').value); if (h === localStorage.pin) ROLE = 'teacher'; else if (localStorage.pinA && h === localStorage.pinA) ROLE = 'assistant'; else { toast('رقم سري غلط', true); $('#lp').value = ''; return; } el.hidden = true; el.innerHTML = ''; res(); };
-    $('#lb').onclick = go; $('#lp').onkeydown = e => e.key === 'Enter' && go(); $('#lp').focus();
+    $('#lb').onclick = go; $('#lp').onkeydown = e => { if (e.key === 'Enter') go(); }; $('#lp').focus();
   });
 }
 
