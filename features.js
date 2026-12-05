@@ -241,7 +241,7 @@ A.saveWA = () => {
   WA_KINDS.forEach(([k]) => { p['waSend' + k] = $('#w_s' + k).checked; p['waTpl' + k] = $('#w_t' + k).value.trim(); });
   setS(p); toast('تم الحفظ ✅'); ui.render(); flushWA();
 };
-A.testWA = () => { if (!waHere()) return toast('فعّل الإرسال على الجهاز وحط رابط الـ Worker واحفظ الأول', true); if (!S().ownerPhone) return toast('اكتب رقم المدرس واحفظ', true); qWA('daily', { parentPhone: S().ownerPhone, name: 'المدرس' }, [today(), 1, 0, 0, money(0)], 'test_' + Date.now()); toast('اتحطت رسالة تجربة في الطابور'); setTimeout(ui.render, 2500); };
+A.testWA = () => { if (!waHere()) return toast('فعّل الإرسال على الجهاز وحط رابط الـ Worker واحفظ الأول', true); if (!S().ownerPhone) return toast('اكتب رقم المدرس واحفظ', true); qWA('daily', { parentPhone: S().ownerPhone, name: 'المدرس' }, dailyParams(today(), reportData(today())), 'test_' + Date.now()); toast('اتحطت رسالة تجربة في الطابور'); setTimeout(ui.render, 2500); };
 A.retryWA = () => { [...mem.outbox.values()].filter(o => o.status === 'failed').forEach(o => save('outbox', { ...o, status: 'pending', tries: 0 })); flushWA(); toast('جاري إعادة المحاولة'); setTimeout(ui.render, 2500); };
 
 /* ================= محوّل نسخة النظام القديم (ALAMIN_BACKUP_V3) ================= */
