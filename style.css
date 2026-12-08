@@ -155,3 +155,57 @@ tr:hover td{background:color-mix(in srgb,var(--pr2) 35%,transparent)}
 @media(max-width:800px){#stagebar{padding:0 12px 6px;top:50px}#stabs{top:90px}}
 @media print{#stagebar{display:none!important}}
 .row .g>small{display:block}
+
+/* ===== انتقال سلس بين الشاشات ===== */
+#view{position:relative}
+.vghost{position:absolute;top:0;left:0;right:0;padding:inherit;pointer-events:none;z-index:2;animation:vout .16s ease-in both}
+@keyframes vout{to{opacity:0;filter:blur(6px);transform:translateY(-6px) scale(.995)}}
+@keyframes vin{from{opacity:0;filter:blur(7px);transform:translateY(14px)}to{opacity:1;filter:blur(0);transform:none}}
+#view.vin>*{animation:vin .42s cubic-bezier(.22,.8,.3,1) both}
+#view.vin>*:nth-child(1){animation-delay:.07s}#view.vin>*:nth-child(2){animation-delay:.12s}#view.vin>*:nth-child(3){animation-delay:.17s}
+#view.vin>*:nth-child(4){animation-delay:.22s}#view.vin>*:nth-child(5){animation-delay:.27s}#view.vin>*:nth-child(6){animation-delay:.32s}
+#view.vin>*:nth-child(n+7){animation-delay:.36s}
+@keyframes navin{from{opacity:.4;transform:scale(.92)}to{opacity:1;transform:none}}
+#side a.navin,#bottom a.navin{animation:navin .3s cubic-bezier(.22,.8,.3,1) both}
+@media(prefers-reduced-motion:reduce){.vghost{display:none}#view.vin>*,#side a.navin,#bottom a.navin{animation:none}}
+
+/* ===== ثيمات (theme.js) ===== */
+:root{--rad:14px}
+[data-radius=sharp]{--rad:5px}[data-radius=round]{--rad:24px}
+.card,.stat,#modal .box{border-radius:var(--rad)}
+.btn,input:not([type=checkbox]):not([type=radio]):not([type=color]),select,textarea,#side a,.skin{border-radius:calc(var(--rad)*.7)}
+#side a.on{box-shadow:0 6px 16px color-mix(in srgb,var(--pr) 35%,transparent)}
+[data-dense=on] #view{padding-inline:12px}[data-dense=on] .card{padding:9px;margin-bottom:9px}[data-dense=on] .stat{padding:8px}[data-dense=on] .row{padding-block:4px}
+[data-wide=on] #view{max-width:none}
+[data-motion=off] *,[data-motion=off] *::before,[data-motion=off] *::after{animation:none!important;transition:none!important}
+[data-motion=off] .vghost{display:none}
+.skins{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+.skin{display:flex;flex-direction:column;gap:6px;align-items:center;padding:8px 6px;background:var(--card);border:1px solid var(--br);color:var(--tx);cursor:pointer;font:inherit;font-size:12px;font-weight:700}
+.skin.on{box-shadow:0 0 0 2px var(--pr);border-color:var(--pr)}
+.sk-pv{position:relative;display:block;width:100%;height:46px;border-radius:8px;overflow:hidden;border:1px solid rgba(128,128,150,.35)}
+.sk-pv i{position:absolute;top:8px;width:42%;height:30px;border-radius:5px;opacity:.95}.sk-pv i:nth-child(1){inset-inline-start:6%}.sk-pv i:nth-child(2){inset-inline-end:6%}
+.sk-pv b{position:absolute;bottom:5px;inset-inline-start:6%;width:30%;height:5px;border-radius:3px}
+.seg{display:flex;gap:6px}.seg button{flex:1;padding:8px;border:1px solid var(--br);background:var(--card);color:var(--tx);border-radius:calc(var(--rad)*.7);font:inherit;cursor:pointer}.seg button.on{background:var(--pr);border-color:var(--pr);color:#fff}
+.chk{display:flex;gap:8px;align-items:center;padding:6px 0;cursor:pointer}.chk input{width:auto}
+
+[data-skin]:not([data-skin=glass]) body{background:var(--bg)}
+[data-skin=ocean]{--bg:#071526;--card:#0d2238;--tx:#e6f1ff;--mu:#8fb0cf;--br:#1a3a5a;--pr:#38bdf8;--pr2:#0f3350;--pr3:#2563eb;--gr:linear-gradient(135deg,#0ea5e9,#2563eb);--okb:#0c3a33;--erb:#47202a;--wab:#44361a;--sh:none;--sh2:0 8px 24px rgba(0,0,0,.35)}
+[data-skin=forest]{--bg:#0b1a14;--card:#12261d;--tx:#e8f5ee;--mu:#93b5a3;--br:#1f3d30;--pr:#34d399;--pr2:#163a2c;--pr3:#059669;--gr:linear-gradient(135deg,#10b981,#059669);--okb:#0f3a2d;--erb:#4a1d24;--wab:#4a3a14;--sh:none;--sh2:0 8px 24px rgba(0,0,0,.35)}
+[data-skin=midnight]{--bg:#000;--card:#0b0b0f;--tx:#f2f2f5;--mu:#8b8b96;--br:#1c1c24;--pr:#a78bfa;--pr2:#1a1630;--pr3:#7c3aed;--gr:linear-gradient(135deg,#8b5cf6,#6d28d9);--okb:#0f3a2d;--erb:#4a1d24;--wab:#4a3a14;--sh:none;--sh2:0 8px 24px rgba(0,0,0,.5)}
+[data-skin=sand]{--bg:#faf6ef;--card:#fffdf8;--tx:#3a2f20;--mu:#8a7a62;--br:#eadfcb;--pr:#c2410c;--pr2:#fdebd8;--pr3:#ea580c;--gr:linear-gradient(135deg,#ea580c,#c2410c);--sh:0 1px 3px rgba(90,60,20,.08),0 4px 14px rgba(90,60,20,.06);--sh2:0 8px 22px rgba(194,65,12,.14)}
+[data-skin=mono]{--bg:#f1f2f4;--card:#fff;--tx:#17181c;--mu:#6b7078;--br:#dcdee3;--pr:#111827;--pr2:#e5e7eb;--pr3:#374151;--gr:linear-gradient(135deg,#1f2937,#111827);--sh:0 1px 2px rgba(0,0,0,.06);--sh2:0 6px 18px rgba(0,0,0,.10)}
+/* الزجاجي: خلفية بكرات ملونة وكروت شفافة */
+[data-skin=glass]{--bg:#05060f;--card:rgba(255,255,255,.07);--tx:#eef2ff;--mu:#9fb0d4;--br:rgba(255,255,255,.14);--pr:#38bdf8;--pr2:rgba(56,189,248,.16);--pr3:#2563eb;--gr:linear-gradient(135deg,#0ea5e9,#2563eb);--okb:rgba(16,185,129,.2);--erb:rgba(244,63,94,.2);--wab:rgba(245,158,11,.2);--sh:none;--sh2:0 10px 30px rgba(0,0,0,.35)}
+[data-skin=glass] body{background:#05060f}
+[data-skin=glass] body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:
+ radial-gradient(circle at 94% 4%,rgba(234,160,50,.95) 0,rgba(234,160,50,.55) 9vmax,transparent 21vmax),
+ radial-gradient(circle at 0% 58%,rgba(37,99,235,.9) 0,rgba(37,99,235,.5) 13vmax,transparent 28vmax),
+ radial-gradient(circle at 100% 100%,rgba(34,211,238,.9) 0,rgba(34,211,238,.5) 11vmax,transparent 25vmax),
+ radial-gradient(circle at 38% 96%,rgba(52,211,153,.75) 0,transparent 15vmax),
+ radial-gradient(circle at 62% 38%,rgba(148,163,184,.28) 0,transparent 10vmax)}
+[data-skin=glass] .card,[data-skin=glass] .stat{backdrop-filter:blur(14px) saturate(140%);-webkit-backdrop-filter:blur(14px) saturate(140%)}
+[data-skin=glass] #side,[data-skin=glass] #bottom{background:rgba(8,12,28,.55);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+[data-skin=glass] #top{background:rgba(8,12,28,.35)}
+[data-skin=glass] #stabs{background:rgba(5,6,15,.6);backdrop-filter:blur(10px)}
+[data-skin=glass] #modal .box,[data-skin=glass] .sheet{background:#10142b}
+#lk_acc{width:52px!important;flex:none;height:38px;padding:2px;cursor:pointer}

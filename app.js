@@ -316,7 +316,20 @@ const routes = {
 const mainNav = ['dashboard', 'attendance', 'students', 'payments'];
 const ui = {
   route() { const p = location.hash.replace(/^#\/?/, '').split('/'); const ok = routes[p[0]] && (isTeacher() || !routes[p[0]].teacherOnly); return { name: ok ? p[0] : 'dashboard', arg: p[1] }; },
-  render() { const { name, arg } = ui.route(); ui.side(); ui.top(); ui.banner(); $('#view').innerHTML = V[name](arg); (M[name] || (() => { }))(arg); window.scrollTo(0, 0); },
+  render() {
+    const { name, arg } = ui.route(), v = $('#view');
+    // انتقال سلس بين الشاشات: الصفحة القديمة تتلاشى بتغبيش خفيف والجديدة تدخل على مراحل
+    const go = ui._last !== undefined && ui._last !== name && v.firstElementChild && !matchMedia('(prefers-reduced-motion: reduce)').matches && document.documentElement.dataset.motion !== 'off';
+    let ghost = null;
+    if (go) { ghost = document.createElement('div'); ghost.className = 'vghost'; ghost.setAttribute('aria-hidden', 'true'); [...v.children].forEach(c => ghost.appendChild(c.cloneNode(true))); ghost.querySelectorAll('[id]').forEach(e => e.removeAttribute('id')); }
+    ui._last = name; ui.side(); ui.top(); ui.banner();
+    v.innerHTML = V[name](arg); (M[name] || (() => { }))(arg); window.scrollTo(0, 0);
+    if (go) {
+      v.classList.remove('vin'); void v.offsetWidth; v.classList.add('vin');
+      document.querySelectorAll('#side a.on, #bottom a.on').forEach(a => a.classList.add('navin'));
+      v.appendChild(ghost); setTimeout(() => ghost.remove(), 260);
+    }
+  },
   soft() { clearTimeout(ui._t); ui._t = setTimeout(() => { if (!$('#modal .ov') && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName || '')) ui.render(); else ui.top(); }, 400); },
   side() {
     const { name } = ui.route(); let h = `<div class="logo">🎓 ${esc(S().center)}</div>`, last = '';
