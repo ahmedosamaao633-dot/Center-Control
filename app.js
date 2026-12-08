@@ -321,13 +321,14 @@ const ui = {
     // انتقال سلس بين الشاشات: الصفحة القديمة تتلاشى بتغبيش خفيف والجديدة تدخل على مراحل
     const go = ui._last !== undefined && ui._last !== name && v.firstElementChild && !matchMedia('(prefers-reduced-motion: reduce)').matches && document.documentElement.dataset.motion !== 'off';
     let ghost = null;
-    if (go) { ghost = document.createElement('div'); ghost.className = 'vghost'; ghost.setAttribute('aria-hidden', 'true'); [...v.children].forEach(c => ghost.appendChild(c.cloneNode(true))); ghost.querySelectorAll('[id]').forEach(e => e.removeAttribute('id')); }
+    if (go && window.scrollY < 24) { ghost = document.createElement('div'); ghost.className = 'vghost'; ghost.setAttribute('aria-hidden', 'true'); [...v.children].forEach(c => ghost.appendChild(c.cloneNode(true))); ghost.querySelectorAll('[id]').forEach(e => e.removeAttribute('id')); }
     ui._last = name; ui.side(); ui.top(); ui.banner();
     v.innerHTML = V[name](arg); (M[name] || (() => { }))(arg); window.scrollTo(0, 0);
     if (go) {
-      v.classList.remove('vin'); void v.offsetWidth; v.classList.add('vin');
+      clearTimeout(ui._vt); v.classList.remove('vin'); void v.offsetWidth; v.classList.add('vin');
+      ui._vt = setTimeout(() => v.classList.remove('vin'), 900); // الحركة للانتقال فقط، مش لأي تحديث تلقائي
       document.querySelectorAll('#side a.on, #bottom a.on').forEach(a => a.classList.add('navin'));
-      v.appendChild(ghost); setTimeout(() => ghost.remove(), 260);
+      if (ghost) { v.appendChild(ghost); setTimeout(() => ghost.remove(), 220); }
     }
   },
   soft() { clearTimeout(ui._t); ui._t = setTimeout(() => { if (!$('#modal .ov') && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName || '')) ui.render(); else ui.top(); }, 400); },
