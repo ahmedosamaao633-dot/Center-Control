@@ -118,23 +118,23 @@ QK_CAT.push({ id: 'dayWA', t: 'تقرير اليوم واتساب', i: '📲', a
 
 /* ---------- تحليلات AI: متفوقين ومقصّرين (أسبوع / شهر) ---------- */
 function aiRank() {
-  const r = analyzeAll().map(x => { const ex = x.cur.exam, at = x.cur.rate; return { ...x, score: ex != null ? (at != null ? .65 * ex + .35 * at : ex) : at != null ? .7 * at : null }; });
-  const ranked = r.filter(x => x.score != null).sort((a, b) => b.score - a.score);
-  const top = ranked.filter(x => x.score >= 70 && x.level !== 'risk').slice(0, 10);
+  const r = analyzeAll(), ranked = r.filter(x => x.score != null).sort((a, b) => b.score - a.score);
+  const top = ranked.filter(x => x.score >= 75 && x.level !== 'risk' && x.conf !== 'low').slice(0, 10);
   const low = r.filter(x => x.level === 'risk' || x.level === 'watch').sort((a, b) => b.sev - a.sev || (a.score ?? 0) - (b.score ?? 0));
-  return { all: r, top, low };
+  return { all: r, top, low, thin: r.filter(x => x.level === 'new').length };
 }
 const aiToggle = () => `<div class="seg">${[[7, 'آخر أسبوع'], [30, 'آخر شهر']].map(([d, t]) => `<button class="${AI.days === d ? 'on' : ''}" data-act="aiDays" data-d="${d}">${t}</button>`).join('')}</div>`;
 A.aiDays = a => { AI.days = +a.d; try { localStorage.setItem('aiDays', a.d); } catch (e) { } ui.render(); };
-const detail = x => `${esc(groupName(x.s.groupId))} · حضور ${pct(x.cur.rate)} (${x.cur.present}/${x.cur.sessions}) · امتحانات ${pct(x.cur.exam)}`;
+const detail = x => `${esc(groupName(x.s.groupId))} · ${esc(basis(x))}${x.conf !== 'none' ? ' · ' + CONF[x.conf] : ''}`;
 function aiPanel() {
-  const { all: r, top, low } = aiRank(); if (!r.some(x => x.level !== 'new')) return '';
+  const { all: r, top, low, thin } = aiRank(); if (!r.some(x => x.level !== 'new')) return `<div data-w="ai" class="card"><h3>🧠 تحليلات AI — الأداء</h3><div class="empty">التحليل بيعتمد على الامتحانات والواجب اليومي. سجّل امتحانات (من «الامتحانات») وواجب الطلاب (من «الحضور») علشان يظهر تقييم حقيقي.</div></div>`;
   const star = weekRank(today())[0];
   return `<div data-w="ai" class="card"><div class="bar" style="justify-content:space-between"><h3 style="margin:0">🧠 تحليلات AI — الأداء</h3>${aiToggle()}</div>
   <div class="stats" style="grid-template-columns:repeat(3,1fr);margin:10px 0"><div class="stat"><small>متفوقون</small><b style="color:var(--ok)">${top.length}</b></div><div class="stat"><small>مقصّرون</small><b style="color:var(--er)">${low.filter(x => x.level === 'risk').length}</b></div><div class="stat"><small>تحت المتابعة</small><b style="color:var(--wa)">${low.filter(x => x.level === 'watch').length}</b></div></div>
   <div class="grid2"><div><b>🏅 أهم المتفوقين</b>${top.slice(0, 5).map((x, i) => `<div class="row"><div class="g"><b>${i + 1}. ${esc(x.s.name)}</b><small>${detail(x)}</small></div><span class="pill ok">${Math.round(x.score)}</span></div>`).join('') || '<div class="empty">لا يوجد بعد</div>'}</div>
   <div><b>⚠️ أهم المقصّرين</b>${low.slice(0, 5).map(x => `<div class="row"><div class="g"><b>${esc(x.s.name)}</b><small>${esc(x.flags.filter(f => f.lv !== 'lo').map(f => f.txt).join(' · '))}</small><small style="color:var(--pr)">💡 ${esc(x.tips[0] || '')}</small></div></div>`).join('') || '<div class="empty">مفيش مقصّرين 👏</div>'}</div></div>
   ${star && isTeacher() ? `<div style="margin-top:8px;font-size:13px">🏆 متفوق الأسبوع: <b>${esc(star.s.name)}</b> — <a href="#/star">اعمل الشهادة</a></div>` : ''}
+  ${thin ? `<small style="color:var(--mu);display:block;margin-top:6px">${thin} طالب بيانات غير كافية للتقييم (محتاجين امتحانات أو واجب مسجّل).</small>` : ''}
   <div class="bar" style="margin-top:10px"><a class="btn sm" href="#/insights">التفاصيل الكاملة</a></div></div>`;
 }
 V.insights = () => `<div class="bar" style="justify-content:space-between">${aiToggle()}<div style="display:flex;gap:8px;flex:1;min-width:240px"><select id="ig">${groupOpts(V._ig || '', 'كل المجموعات')}</select><select id="il"><option value="">كل المستويات</option><option value="risk">محتاج تدخل</option><option value="watch">تحت المتابعة</option><option value="good">متقدّم</option></select></div></div><div id="ilist"></div>`;
@@ -146,7 +146,7 @@ M.insights = () => {
     $('#ilist').innerHTML = (lv ? '' : `<div class="grid2"><div class="card"><h3>🏅 المتفوقون (${f(R.top).length})</h3>${f(R.top).map(row).join('') || '<div class="empty">لا يوجد</div>'}</div><div class="card"><h3>⚠️ المقصّرون (${f(R.low).length})</h3>${f(R.low).slice(0, 30).map(row).join('') || '<div class="empty">لا يوجد 👏</div>'}</div></div>`)
       + `<div class="card"><h3>كل الطلاب</h3>${f(R.all).filter(x => !lv || x.level === lv).sort((a, b) => b.sev - a.sev).slice(0, 150).map(row).join('') || '<div class="empty">لا يوجد</div>'}</div>`
       + (ex[0] && ex[0].m < 60 ? `<div class="card"><h3>ملاحظة على مستوى السنتر</h3><div class="row"><div class="g">📝 أضعف امتحان: <b>${esc(ex[0].e.name)}</b> (متوسط ${pct(ex[0].m)}) — يُفضَّل مراجعته في الحصة.</div></div></div>` : '')
-      + '<p style="font-size:12px;color:var(--mu)">التحليل إحصائي على بيانات الحضور والامتحانات والاشتراك المسجّلة، وبيتحسب على جهازك.</p>';
+      + '<p style="font-size:12px;color:var(--mu)">التقييم مبني على الامتحانات (55%) ثم الواجب اليومي (30%) ثم الحضور (15%)، وبيتحسب من بيانات مسجّلة فقط على جهازك. الطالب اللي أدلته قليلة بيظهر «بيانات غير كافية» ومفيش تقييم مخمّن.</p>';
   };
   $('#ig').onchange = $('#il').onchange = draw; draw();
 };

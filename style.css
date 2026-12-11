@@ -209,3 +209,5 @@ tr:hover td{background:color-mix(in srgb,var(--pr2) 35%,transparent)}
 [data-skin=glass] #stabs{background:rgba(5,6,15,.6);backdrop-filter:blur(10px)}
 [data-skin=glass] #modal .box,[data-skin=glass] .sheet{background:#10142b}
 #lk_acc{width:52px!important;flex:none;height:38px;padding:2px;cursor:pointer}
+
+.hwrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px;font-size:12px;color:var(--mu)}.hwrow .ib{padding:4px 9px;font-size:12px}

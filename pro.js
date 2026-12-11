@@ -34,34 +34,73 @@ function perf(s, from, to) {
   const sessions = dates.length, present = dates.filter(d => pres.has(d)).length;
   let streak = 0; for (let i = dates.length - 1; i >= 0 && !pres.has(dates[i]); i--) streak++;
   const exams = all('scores').filter(x => x.studentId === s.id).map(x => { const e = get('exams', x.examId); return e && e.date >= from && e.date <= to && num(e.max) > 0 ? { pct: num(x.score) / num(e.max) * 100, name: e.name, date: e.date } : null; }).filter(Boolean);
-  return { sessions, present, absent: sessions - present, rate: sessions ? present / sessions * 100 : null, streak, late: mine.filter(a => a.status === 'p' && a.late).length, exams, exam: avg(exams.map(e => e.pct)) };
+  // الواجب اليومي: بيتسجل على سجل الحضور (d كامل / h ناقص / n لم يحل)
+  const hwR = mine.filter(a => a.status === 'p' && a.hw).sort((a, b) => a.date.localeCompare(b.date)), c = k => hwR.filter(a => a.hw === k).length;
+  const hw = { d: c('d'), h: c('h'), n: c('n'), total: hwR.length, last3n: hwR.length >= 3 && hwR.slice(-3).every(a => a.hw === 'n') };
+  hw.rate = hw.total ? (hw.d + .5 * hw.h) / hw.total * 100 : null;
+  return { sessions, present, absent: sessions - present, rate: sessions ? present / sessions * 100 : null, streak, late: mine.filter(a => a.status === 'p' && a.late).length, exams, exam: avg(exams.map(e => e.pct)), hw };
 }
 const AI = { days: +localStorage.getItem('aiDays') || 7 };
+/* التقييم مبني على: الامتحانات (55%) ثم الواجب اليومي (30%) ثم الحضور (15%).
+   الحضور وحده لا يطلّع تقييم ولا مستوى "متقدّم". لو مفيش امتحانات ولا واجب كفاية: "بيانات غير كافية". */
+const EV_W = { exam: .55, hw: .30, att: .15 }, HW_MIN = 4;
+function examEvidence(s, t, D) {
+  const from = addDays(t, -((D <= 7 ? 45 : 90) - 1));
+  const grp = {};
+  const gMean = e => { // متوسط المجموعة في نفس الامتحان (لو 4 طلاب أو أكتر)
+    const k = e.id + '|' + s.groupId; if (k in grp) return grp[k];
+    const v = all('scores').filter(x => x.examId === e.id && get('students', x.studentId)?.groupId === s.groupId).map(x => num(x.score) / num(e.max) * 100);
+    return grp[k] = v.length >= 4 ? avg(v) : null;
+  };
+  const list = all('scores').filter(x => x.studentId === s.id).map(x => { const e = get('exams', x.examId); if (!e || !(num(e.max) > 0) || e.date < from || e.date > t) return null; const p = num(x.score) / num(e.max) * 100, gm = gMean(e); return { pct: p, name: e.name, date: e.date, rel: gm == null ? null : p - gm }; }).filter(Boolean).sort((a, b) => a.date.localeCompare(b.date));
+  const rec = list.slice(-3), prv = list.slice(-6, -3), w = rec.map((_, i) => i + 1);
+  const recent = rec.length ? rec.reduce((a, x, i) => a + x.pct * w[i], 0) / w.reduce((a, b) => a + b, 0) : null;
+  return { n: list.length, recent, prev: prv.length ? avg(prv.map(x => x.pct)) : null, rel: avg(rec.map(x => x.rel).filter(x => x != null)), last: list[list.length - 1] || null };
+}
 function analyze(s) {
   const t = today(), D = AI.days, cur = perf(s, addDays(t, -(D - 1)), t), prv = perf(s, addDays(t, -(2 * D - 1)), addDays(t, -D)), pay = payState(s, curMonth());
+  const ex = examEvidence(s, t, D), hw = cur.hw, hwOk = hw.total >= HW_MIN, attOk = cur.rate != null && cur.sessions >= 3;
   const flags = [], tips = [], good = [];
   const add = (lv, txt, tip) => { flags.push({ lv, txt }); if (tip && !tips.includes(tip)) tips.push(tip); };
-  if (cur.rate != null && cur.sessions >= (AI.days <= 7 ? 2 : 3)) {
-    if (cur.rate < 60) add('hi', 'حضور ضعيف ' + pct(cur.rate), 'كلّم ولي الأمر واعرف سبب الغياب، وحدد حصة تعويضية.');
-    else if (cur.rate < 75) add('md', 'حضور متوسط ' + pct(cur.rate), 'نبّه الطالب على أهمية الانتظام.');
-    if (cur.streak >= 2) add('hi', 'غايب ' + cur.streak + ' حصص ورا بعض', 'اتصل بولي الأمر النهارده قبل ما الغياب يتحول لتسرّب.');
-    if (prv.rate != null && prv.rate - cur.rate >= 20) add('md', 'الحضور نزل ' + Math.round(prv.rate - cur.rate) + ' نقطة', 'اسأل الطالب لو حصل تغيير في ظروفه.');
+  // 1) الامتحانات (الأولوية)
+  if (ex.n) {
+    const few = ex.n < 2 ? ' (امتحان واحد فقط)' : '';
+    if (ex.recent < 50) add(ex.n >= 2 ? 'hi' : 'md', 'مستوى الامتحانات ' + pct(ex.recent) + few, 'راجع أساسيات الدروس اللي اتخطأ فيها ومعاه تمارين إضافية، وحصة تقوية صغيرة لو أمكن.');
+    else if (ex.recent < 65) add('md', 'مستوى الامتحانات ' + pct(ex.recent) + few, 'تمارين متدرجة وتصحيح أخطاء آخر امتحان معاه.');
+    if (ex.prev != null && ex.n >= 2 && ex.prev - ex.recent >= 15) add('hi', 'الدرجات نزلت ' + Math.round(ex.prev - ex.recent) + ' نقطة عن الامتحانات اللي قبلها', 'قارن آخر الامتحانات وحدد الدروس اللي اتأثرت.');
+    if (ex.rel != null && ex.rel <= -15) add('md', 'أقل من متوسط مجموعته بـ ' + Math.round(-ex.rel) + ' نقطة', 'ركّز عليه في الحصة وتابع مستواه مع المجموعة.');
+    if (ex.n >= 2 && ex.recent >= 85) good.push('مستوى ممتاز في الامتحانات ' + pct(ex.recent));
+    if (ex.prev != null && ex.n >= 2 && ex.recent - ex.prev >= 10) good.push('تحسّن ' + Math.round(ex.recent - ex.prev) + ' نقطة في الامتحانات');
+    if (ex.rel != null && ex.rel >= 12 && ex.n >= 2) good.push('أعلى من متوسط مجموعته بـ ' + Math.round(ex.rel) + ' نقطة');
   }
-  if (cur.exam != null) {
-    if (cur.exam < 50) add('hi', 'مستوى الامتحانات ' + pct(cur.exam), 'مراجعة أساسيات وتمارين إضافية، وحصة تقوية صغيرة لو أمكن.');
-    else if (cur.exam < 65) add('md', 'مستوى الامتحانات ' + pct(cur.exam), 'تمارين متدرجة وتصحيح أخطاء الامتحان الأخير معاه.');
-    if (prv.exam != null && prv.exam - cur.exam >= 15) add('hi', 'الدرجات نزلت ' + Math.round(prv.exam - cur.exam) + ' نقطة', 'راجع آخر الامتحانات وحدد الدروس اللي اتأثر فيها.');
-    if (prv.exam != null && cur.exam - prv.exam >= 10) good.push('تحسّن ' + Math.round(cur.exam - prv.exam) + ' نقطة في الامتحانات');
-    if (cur.exam >= 85) good.push('مستوى ممتاز في الامتحانات');
+  // 2) الواجب اليومي
+  if (hwOk) {
+    if (hw.rate < 50) add('hi', 'الواجب: ' + pct(hw.rate) + ' (' + hw.n + ' مرة ماحلش من ' + hw.total + ')', 'اتفق مع ولي الأمر على متابعة الواجب يوميًا.');
+    else if (hw.rate < 70) add('md', 'الواجب ' + pct(hw.rate) + ' (ناقص أو غير محلول)', 'ذكّره بالواجب أول كل حصة.');
+    if (hw.rate >= 90 && hw.total >= 6) good.push('مواظب على الواجب ' + pct(hw.rate));
   }
-  if (cur.rate != null && cur.rate >= 90) good.push('التزام عالي بالحضور');
+  if (hw.last3n) add('hi', 'ماحلش الواجب آخر 3 حصص ورا بعض', 'كلّم ولي الأمر النهارده قبل ما الواجب يتراكم.');
+  // 3) الحضور (وزنه أقل، بيظهر كتنبيه بس)
+  if (attOk) {
+    if (cur.streak >= 3) add('hi', 'غايب ' + cur.streak + ' حصص ورا بعض', 'اتصل بولي الأمر النهارده قبل ما الغياب يتحول لتسرّب.');
+    else if (cur.rate < 60) add('md', 'حضور ضعيف ' + pct(cur.rate) + ' (' + cur.present + '/' + cur.sessions + ')', 'اعرف سبب الغياب وحدد حصة تعويضية.');
+    if (prv.rate != null && prv.sessions >= 3 && prv.rate - cur.rate >= 25) add('md', 'الحضور نزل ' + Math.round(prv.rate - cur.rate) + ' نقطة', 'اسأل ولي الأمر لو حصل تغيير في ظروفه.');
+  }
   if ((pay.k === 'er' || pay.k === 'wa') && +today().slice(8) > 10) add('lo', 'اشتراك الشهر ' + (pay.k === 'er' ? 'غير مسدد' : 'مسدد جزئيًا'), 'ذكّر ولي الأمر بالاشتراك بلطف.');
+  // التقييم والثقة: من الأدلة الأكاديمية فقط
+  const parts = [[EV_W.exam, ex.n ? ex.recent : null], [EV_W.hw, hwOk ? hw.rate : null]].filter(x => x[1] != null), academic = parts.length > 0;
+  if (academic && attOk) parts.push([EV_W.att, cur.rate]);
+  const score = academic ? parts.reduce((a, x) => a + x[0] * x[1], 0) / parts.reduce((a, x) => a + x[0], 0) : null;
+  const conf = !academic ? 'none' : (ex.n >= 3 && hw.total >= 8) || ex.n >= 4 ? 'high' : (ex.n >= 2 || hw.total >= 8) ? 'mid' : 'low';
   const hasHi = flags.some(f => f.lv === 'hi'), hasMd = flags.some(f => f.lv === 'md');
-  const level = hasHi ? 'risk' : hasMd ? 'watch' : good.length ? 'good' : (cur.sessions || cur.exams.length) ? 'ok' : 'new';
+  const level = hasHi ? 'risk' : hasMd ? 'watch' : good.length ? 'good' : academic ? 'ok' : 'new';
   const sev = flags.reduce((a, f) => a + (f.lv === 'hi' ? 3 : f.lv === 'md' ? 2 : 0.5), 0);
-  return { s, cur, prv, pay, flags, tips, good, level, sev };
+  cur.exam = ex.recent; prv.exam = ex.prev; // للتوافق مع باقي الشاشات: متوسط آخر امتحانات (مرجّح للأحدث)
+  return { s, cur, prv, pay, flags, tips, good, level, sev, score, conf, ex, hw, hwOk, attOk };
 }
-const LV = { risk: ['er', 'محتاج تدخل'], watch: ['wa', 'تحت المتابعة'], good: ['ok', 'متقدّم'], ok: ['ok', 'مستقر'], new: ['', 'بيانات قليلة'] };
+const CONF = { high: 'ثقة عالية', mid: 'ثقة متوسطة', low: 'ثقة منخفضة (أدلة قليلة)', none: '' };
+const basis = x => [x.ex.n ? `${x.ex.n} امتحان (آخرهم ${pct(x.ex.recent)})` : 'لا امتحانات', x.hwOk ? `واجب ${pct(x.hw.rate)} من ${x.hw.total}` : (x.hw.total ? `واجب (${x.hw.total} تسجيل فقط)` : 'لا واجب مسجل'), x.attOk ? `حضور ${pct(x.cur.rate)}` : null].filter(Boolean).join(' · ');
+const LV = { risk: ['er', 'محتاج تدخل'], watch: ['wa', 'تحت المتابعة'], good: ['ok', 'متقدّم'], ok: ['ok', 'مستقر'], new: ['', 'بيانات غير كافية'] };
 const analyzeAll = () => activeStudents().map(analyze);
 function parentNote(a) {
   const n = a.s.name;
